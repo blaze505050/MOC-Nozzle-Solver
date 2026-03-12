@@ -17,7 +17,7 @@
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Share+Tech+Mono&display=swap');
 
         :root {
-            /* Professional Dark Mode (Leaning away from pure CRT to Modern IDE) */
+            /* Professional Dark Mode */
             --crt-bg:      #0d1117;
             --crt-surface: #161b22;
             --crt-border:  #30363d;
@@ -31,7 +31,7 @@
         }
 
         body.light-mode {
-            /* Modern Clean Light Mode (Vercel/Stripe style) */
+            /* Modern Clean Light Mode */
             --crt-bg:      #f9fafb;
             --crt-surface: #ffffff;
             --crt-border:  #e5e7eb;
@@ -165,8 +165,30 @@
         </div>
     </div>
 
+    <!-- PhD Roadmap Modal -->
+    <div id="roadmap-modal" class="fixed inset-0 bg-black/80 hidden z-[9999] flex items-center justify-center p-4">
+        <div class="crt-panel w-full max-w-2xl flex flex-col relative">
+            <button id="btn_close_roadmap" class="absolute top-2 right-4 text-2xl text-[--crt-amber] hover:text-[--crt-red] z-10">&times;</button>
+            <div class="p-4 border-b border-[--crt-border] flex items-center gap-2">
+                <svg class="w-5 h-5 text-[--crt-purple]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                <span class="metric-label text-[--crt-purple]">FUTURE ARCHITECTURE ROADMAP</span>
+            </div>
+            <div class="p-6 bg-[--crt-bg] overflow-auto max-h-[70vh]">
+                <div class="space-y-4 text-sm leading-relaxed text-[--crt-amber]">
+                    <h3 class="text-lg font-bold text-[--crt-glow] border-b border-[--crt-border] pb-2">WASM-Compiled Full Chemical Equilibrium Analysis (CEA)</h3>
+                    <p>
+                        <strong class="text-[--crt-green]">The Upgrade:</strong> Currently, the app uses standard Isentropic relations with a "Shifting Equilibrium" approximation factor. A true PhD-level tool would integrate the actual NASA CEA (Chemical Equilibrium with Applications) Fortran codebase compiled into WebAssembly (WASM).
+                    </p>
+                    <p>
+                        <strong class="text-[--crt-green]">Why it's impressive:</strong> It allows you to run exact Gibbs free energy minimization in the browser. You could input exact O/F ratios, and the app would calculate the exact species mass fractions (e.g., CO, CO2, H2O, OH radicals) changing at every node down the nozzle.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Sidebar -->
-    <div class="w-full md:w-80 h-full flex flex-col border-r border-[--crt-border] bg-[--crt-surface] overflow-y-auto p-5 flex-shrink-0 relative z-10 shadow-xl">
+    <div class="w-full md:w-80 h-full flex flex-col border-r border-[--crt-border] bg-[--crt-surface] overflow-y-auto p-5 flex-shrink-0 relative z-20 shadow-xl">
         <div class="flex justify-between items-center border-b border-[--crt-border] pb-3 mb-5">
             <h1 class="text-lg text-[--crt-amber] font-bold tracking-wide">
                 MOC NOZZLE PRO
@@ -233,11 +255,12 @@
         <hr class="border-[--crt-border] my-3">
 
         <details class="space-y-2 mb-6 group">
-            <summary class="text-[--crt-glow] font-semibold text-sm border-b border-transparent group-hover:border-[--crt-border] pb-1">04. Export Tools</summary>
+            <summary class="text-[--crt-glow] font-semibold text-sm border-b border-transparent group-hover:border-[--crt-border] pb-1">04. Export & Upgrades</summary>
             <div class="pt-2 grid grid-cols-2 gap-2">
                 <button id="btn_export_csv" class="crt-btn py-2" title="Export X,Y coordinates for CNC machining">Export CSV</button>
                 <button id="btn_export_stl" class="crt-btn py-2" title="Export 3D Model for CAD/Printing">Export STL</button>
                 <button id="btn_view_data" class="crt-btn py-2 col-span-2" title="View Raw Kinematic Data Table">View Data Table</button>
+                <button id="btn_view_roadmap" class="crt-btn py-2 col-span-2 !border-[--crt-purple] !text-[--crt-purple] hover:!bg-[--crt-purple] hover:!text-white" title="PhD-Level Capabilities Roadmap">PhD-Level Roadmap</button>
             </div>
         </details>
 
@@ -245,7 +268,7 @@
     </div>
 
     <!-- Main Workspace -->
-    <div class="flex-1 h-full flex flex-col p-4 md:p-6 space-y-4 md:space-y-6 relative bg-[--crt-bg] overflow-auto">
+    <div class="flex-1 h-full flex flex-col p-4 md:p-6 space-y-4 md:space-y-6 relative bg-[--crt-bg] overflow-auto z-10">
         
         <!-- Metrics Bar -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 flex-shrink-0">
@@ -305,14 +328,17 @@
             ipa_gox: { g: 1.17, tc: 3450, mw: 0.0225 }
         };
 
-        document.getElementById('sel_propellant').addEventListener('change', (e) => {
-            const val = e.target.value;
-            if(propellants[val]) {
-                document.getElementById('in_gamma').value = propellants[val].g;
-                document.getElementById('in_tc').value = propellants[val].tc;
-                document.getElementById('in_mw').value = propellants[val].mw;
-            }
-        });
+        const selPropellant = document.getElementById('sel_propellant');
+        if (selPropellant) {
+            selPropellant.addEventListener('change', (e) => {
+                const val = e.target.value;
+                if(propellants[val]) {
+                    document.getElementById('in_gamma').value = propellants[val].g;
+                    document.getElementById('in_tc').value = propellants[val].tc;
+                    document.getElementById('in_mw').value = propellants[val].mw;
+                }
+            });
+        }
 
         // --- ISENTROPIC & MOC PHYSICS ENGINE ---
         function PM(M, g) {
@@ -546,6 +572,8 @@
 
         function initThreeJS() {
             const container = document.getElementById('canvas-container');
+            if (!container) return;
+
             scene = new THREE.Scene();
             camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 2000);
             camera.position.set(0, 100, 250);
@@ -581,9 +609,11 @@
             scene.add(particleSystem);
 
             window.addEventListener('resize', () => {
-                camera.aspect = container.clientWidth / container.clientHeight;
-                camera.updateProjectionMatrix();
-                renderer.setSize(container.clientWidth, container.clientHeight);
+                if (container) {
+                    camera.aspect = container.clientWidth / container.clientHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(container.clientWidth, container.clientHeight);
+                }
             });
             animate();
         }
@@ -605,10 +635,13 @@
             requestAnimationFrame(animate);
             controls.update();
 
-            const doAnim = document.getElementById('chk_anim').checked;
+            const chkAnim = document.getElementById('chk_anim');
+            const doAnim = chkAnim ? chkAnim.checked : false;
+            
             if (doAnim && globalNozzleData && particleSystem) {
                 particleSystem.visible = true;
-                const mode = document.getElementById('sel_3d_mode').value;
+                const selMode = document.getElementById('sel_3d_mode');
+                const mode = selMode ? selMode.value : 'moc';
                 const dt = 0.015;
                 const pos = particleSystem.geometry.attributes.position.array;
                 const col = particleSystem.geometry.attributes.color.array;
@@ -665,7 +698,7 @@
                 side: THREE.DoubleSide, transparent: true, opacity: 0.35
             });
             const innerMesh = new THREE.Mesh(geom, mat);
-            innerMesh.name = "SolidMesh"; // Tag for exporter
+            innerMesh.name = "SolidMesh"; 
             mesh.add(innerMesh);
             
             const wireMat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.15 });
@@ -676,15 +709,19 @@
         }
 
         function update3D(res) {
+            if(!meshGroup) return;
             meshGroup.clear();
-            const mode = document.getElementById('sel_3d_mode').value;
+            const selMode = document.getElementById('sel_3d_mode');
+            const mode = selMode ? selMode.value : 'moc';
             let mainMesh = null;
 
             if (mode === 'moc' || mode === 'both') {
                 mainMesh = createLathe(res.wall_x, res.visc_wall_y, 0x9977cc);
                 meshGroup.add(mainMesh);
             }
-            if (document.getElementById('chk_rao').checked && (mode === 'rao' || mode === 'both')) {
+            
+            const chkRao = document.getElementById('chk_rao');
+            if (chkRao && chkRao.checked && (mode === 'rao' || mode === 'both')) {
                 const raoMesh = createLathe(res.rao_x, res.rao_y, 0x00ccff);
                 meshGroup.add(raoMesh);
                 if (!mainMesh) mainMesh = raoMesh;
@@ -699,9 +736,16 @@
 
         function update2D(res) {
             const plotDiv = document.getElementById('plot-container');
-            const doRao = document.getElementById('chk_rao').checked;
-            const doBL = document.getElementById('chk_bl').checked;
-            const doHeat = document.getElementById('chk_heatflux').checked;
+            if(!plotDiv) return;
+
+            const chkRao = document.getElementById('chk_rao');
+            const doRao = chkRao ? chkRao.checked : false;
+            
+            const chkBl = document.getElementById('chk_bl');
+            const doBL = chkBl ? chkBl.checked : false;
+            
+            const chkHeat = document.getElementById('chk_heatflux');
+            const doHeat = chkHeat ? chkHeat.checked : false;
 
             const traces = [];
 
@@ -746,6 +790,7 @@
 
         function updateUI(res) {
             lastComputedRes = res;
+            
             document.getElementById('out_thrust').textContent = (res.thrust_actual / 1000).toFixed(2) + " kN";
             document.getElementById('out_mdot').textContent = res.mdot.toFixed(2) + " kg/s";
             document.getElementById('out_eps').textContent = res.AR_true.toFixed(2);
@@ -757,13 +802,15 @@
             document.getElementById('out_divloss').textContent = (res.lambda * 100).toFixed(2) + " %";
             
             const sepEl = document.getElementById('out_sep');
-            if (res.sep_x) {
-                sepEl.textContent = "X = " + res.sep_x.toFixed(1) + " mm";
-                sepEl.classList.add('animate-pulse');
-            } else {
-                sepEl.textContent = "NONE (NOMINAL)";
-                sepEl.classList.remove('animate-pulse');
-                sepEl.className = "metric-value text-[--crt-green]";
+            if (sepEl) {
+                if (res.sep_x) {
+                    sepEl.textContent = "X = " + res.sep_x.toFixed(1) + " mm";
+                    sepEl.classList.add('animate-pulse');
+                } else {
+                    sepEl.textContent = "NONE (NOMINAL)";
+                    sepEl.classList.remove('animate-pulse');
+                    sepEl.className = "metric-value text-[--crt-green]";
+                }
             }
             populateDataTable();
         }
@@ -795,7 +842,9 @@
 
         // --- EVENTS & EXPORTS ---
         function executeCompute() {
-            document.getElementById('loading-overlay').classList.remove('hidden');
+            const overlay = document.getElementById('loading-overlay');
+            if(overlay) overlay.classList.remove('hidden');
+            
             setTimeout(() => {
                 try {
                     const res = runSolver();
@@ -806,86 +855,123 @@
                     console.error(err);
                     alert("Physics error. Check inputs constraints.");
                 } finally {
-                    document.getElementById('loading-overlay').classList.add('hidden');
+                    if(overlay) overlay.classList.add('hidden');
                 }
             }, 50);
         }
 
-        document.getElementById('btn_compute').addEventListener('click', executeCompute);
-        document.getElementById('sel_3d_mode').addEventListener('change', executeCompute);
-        document.getElementById('chk_anim').addEventListener('change', executeCompute);
+        // Add event listeners securely
+        const btnCompute = document.getElementById('btn_compute');
+        if (btnCompute) btnCompute.addEventListener('click', executeCompute);
+        
+        const sel3DMode = document.getElementById('sel_3d_mode');
+        if (sel3DMode) sel3DMode.addEventListener('change', executeCompute);
+        
+        const chkAnim = document.getElementById('chk_anim');
+        if (chkAnim) chkAnim.addEventListener('change', executeCompute);
         
         const selTableMode = document.getElementById('sel_table_mode');
         if (selTableMode) selTableMode.addEventListener('change', populateDataTable);
 
         const btnViewData = document.getElementById('btn_view_data');
-        if (btnViewData) btnViewData.addEventListener('click', () => {
-            document.getElementById('data-modal').classList.remove('hidden');
-        });
+        if (btnViewData) {
+            btnViewData.addEventListener('click', () => {
+                const modal = document.getElementById('data-modal');
+                if(modal) modal.classList.remove('hidden');
+            });
+        }
         
         const btnCloseModal = document.getElementById('btn_close_modal');
-        if (btnCloseModal) btnCloseModal.addEventListener('click', () => {
-            document.getElementById('data-modal').classList.add('hidden');
-        });
+        if (btnCloseModal) {
+            btnCloseModal.addEventListener('click', () => {
+                const modal = document.getElementById('data-modal');
+                if(modal) modal.classList.add('hidden');
+            });
+        }
+
+        // Roadmap Modal Logic
+        const btnViewRoadmap = document.getElementById('btn_view_roadmap');
+        if (btnViewRoadmap) {
+            btnViewRoadmap.addEventListener('click', () => {
+                const modal = document.getElementById('roadmap-modal');
+                if(modal) modal.classList.remove('hidden');
+            });
+        }
+
+        const btnCloseRoadmap = document.getElementById('btn_close_roadmap');
+        if (btnCloseRoadmap) {
+            btnCloseRoadmap.addEventListener('click', () => {
+                const modal = document.getElementById('roadmap-modal');
+                if(modal) modal.classList.add('hidden');
+            });
+        }
 
         const btnToggleTheme = document.getElementById('btn_toggle_theme');
-        if (btnToggleTheme) btnToggleTheme.addEventListener('click', () => {
-            isLightMode = !isLightMode;
-            document.body.classList.toggle('light-mode', isLightMode);
-            if (lastComputedRes) update2D(lastComputedRes);
-        });
+        if (btnToggleTheme) {
+            btnToggleTheme.addEventListener('click', () => {
+                isLightMode = !isLightMode;
+                document.body.classList.toggle('light-mode', isLightMode);
+                if (lastComputedRes) update2D(lastComputedRes);
+            });
+        }
 
         const btnExportCsv = document.getElementById('btn_export_csv');
-        if (btnExportCsv) btnExportCsv.addEventListener('click', () => {
-            if (!globalNozzleData) return;
-            let csv = "X_MOC (mm),Y_MOC_Inviscid (mm),Y_MOC_Viscous (mm),X_Rao (mm),Y_Rao (mm)\n";
-            let max_len = Math.max(globalNozzleData.wall_x.length, globalNozzleData.useRao ? globalNozzleData.rao_x.length : 0);
-            
-            for(let i=0; i<max_len; i++) {
-                let mx = globalNozzleData.wall_x[i] !== undefined ? globalNozzleData.wall_x[i].toFixed(5) : "";
-                let myi = globalNozzleData.wall_y_inviscid[i] !== undefined ? globalNozzleData.wall_y_inviscid[i].toFixed(5) : "";
-                let myv = globalNozzleData.wall_y[i] !== undefined ? globalNozzleData.wall_y[i].toFixed(5) : "";
-                let rx = (globalNozzleData.useRao && globalNozzleData.rao_x[i] !== undefined) ? globalNozzleData.rao_x[i].toFixed(5) : "";
-                let ry = (globalNozzleData.useRao && globalNozzleData.rao_y[i] !== undefined) ? globalNozzleData.rao_y[i].toFixed(5) : "";
-                csv += `${mx},${myi},${myv},${rx},${ry}\n`;
-            }
-            downloadFile(csv, 'nozzle_contour_cnc.csv', 'text/csv');
-        });
+        if (btnExportCsv) {
+            btnExportCsv.addEventListener('click', () => {
+                if (!globalNozzleData) return;
+                let csv = "X_MOC (mm),Y_MOC_Inviscid (mm),Y_MOC_Viscous (mm),X_Rao (mm),Y_Rao (mm)\n";
+                let max_len = Math.max(globalNozzleData.wall_x.length, globalNozzleData.useRao ? globalNozzleData.rao_x.length : 0);
+                
+                for(let i=0; i<max_len; i++) {
+                    let mx = globalNozzleData.wall_x[i] !== undefined ? globalNozzleData.wall_x[i].toFixed(5) : "";
+                    let myi = globalNozzleData.wall_y_inviscid[i] !== undefined ? globalNozzleData.wall_y_inviscid[i].toFixed(5) : "";
+                    let myv = globalNozzleData.wall_y[i] !== undefined ? globalNozzleData.wall_y[i].toFixed(5) : "";
+                    let rx = (globalNozzleData.useRao && globalNozzleData.rao_x[i] !== undefined) ? globalNozzleData.rao_x[i].toFixed(5) : "";
+                    let ry = (globalNozzleData.useRao && globalNozzleData.rao_y[i] !== undefined) ? globalNozzleData.rao_y[i].toFixed(5) : "";
+                    csv += `${mx},${myi},${myv},${rx},${ry}\n`;
+                }
+                downloadFile(csv, 'nozzle_contour_cnc.csv', 'text/csv');
+            });
+        }
 
         const btnExportStl = document.getElementById('btn_export_stl');
-        if (btnExportStl) btnExportStl.addEventListener('click', () => {
-            if (!meshGroup || typeof THREE.STLExporter === 'undefined') {
-                alert("STL Exporter not loaded or mesh not ready.");
-                return;
-            }
-            document.getElementById('loading-text').textContent = "> EXPORTING SOLID STL...";
-            document.getElementById('loading-overlay').classList.remove('hidden');
-            
-            setTimeout(() => {
-                try {
-                    const exporter = new THREE.STLExporter();
-                    const exportGroup = new THREE.Group();
-                    
-                    // Filter out wireframes/particles, grab only the SolidMesh
-                    meshGroup.children.forEach(group => {
-                        if(group.type === 'Group') {
-                            group.children.forEach(mesh => {
-                                if(mesh.name === "SolidMesh") exportGroup.add(mesh.clone());
-                            });
-                        }
-                    });
-                    
-                    const stlString = exporter.parse(exportGroup);
-                    downloadFile(stlString, 'moc_nozzle_3d.stl', 'text/plain');
-                } catch(e) {
-                    console.error(e);
-                    alert("STL Export failed.");
-                } finally {
-                    document.getElementById('loading-text').textContent = "Recomputing Flowfield...";
-                    document.getElementById('loading-overlay').classList.add('hidden');
+        if (btnExportStl) {
+            btnExportStl.addEventListener('click', () => {
+                if (!meshGroup || typeof THREE.STLExporter === 'undefined') {
+                    alert("STL Exporter not loaded or mesh not ready.");
+                    return;
                 }
-            }, 100);
-        });
+                const loadingText = document.getElementById('loading-text');
+                const overlay = document.getElementById('loading-overlay');
+                
+                if(loadingText) loadingText.innerHTML = "> EXPORTING SOLID STL...";
+                if(overlay) overlay.classList.remove('hidden');
+                
+                setTimeout(() => {
+                    try {
+                        const exporter = new THREE.STLExporter();
+                        const exportGroup = new THREE.Group();
+                        
+                        meshGroup.children.forEach(group => {
+                            if(group.type === 'Group') {
+                                group.children.forEach(mesh => {
+                                    if(mesh.name === "SolidMesh") exportGroup.add(mesh.clone());
+                                });
+                            }
+                        });
+                        
+                        const stlString = exporter.parse(exportGroup);
+                        downloadFile(stlString, 'moc_nozzle_3d.stl', 'text/plain');
+                    } catch(e) {
+                        console.error(e);
+                        alert("STL Export failed.");
+                    } finally {
+                        if(loadingText) loadingText.innerHTML = "Recomputing Flowfield...";
+                        if(overlay) overlay.classList.add('hidden');
+                    }
+                }, 100);
+            });
+        }
 
         window.onload = () => { initThreeJS(); executeCompute(); };
     </script>
