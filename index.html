@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MOC Nozzle Designer - Pro Version</title>
+    
+    <!-- Dependencies -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/STLExporter.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+
+    <!-- Modern & Light Mode Styling -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Share+Tech+Mono&display=swap');
+
+        :root {
+            /* Professional Dark Mode (Leaning away from pure CRT to Modern IDE) */
+            --crt-bg:      #0d1117;
+            --crt-surface: #161b22;
+            --crt-border:  #30363d;
+            --crt-amber:   #c9d1d9;
+            --crt-glow:    #58a6ff;
+            --crt-dim:     #8b949e;
+            --crt-green:   #3fb950;
+            --crt-red:     #f85149;
+            --crt-blue:    #58a6ff;
+            --crt-purple:  #bc8cff;
+        }
+
+        body.light-mode {
+            /* Modern Clean Light Mode (Vercel/Stripe style) */
+            --crt-bg:      #f9fafb;
+            --crt-surface: #ffffff;
+            --crt-border:  #e5e7eb;
+            --crt-amber:   #111827;
+            --crt-glow:    #2563eb;
+            --crt-dim:     #6b7280;
+            --crt-green:   #16a34a;
+            --crt-red:     #dc2626;
+            --crt-blue:    #0284c7;
+            --crt-purple:  #7e22ce;
+        }
+
+        body {
+            background-color: var(--crt-bg);
+            color: var(--crt-amber);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .font-mono { font-family: 'Share Tech Mono', monospace; }
+
+        .crt-panel { 
+            background-color: var(--crt-surface); 
+            border: 1px solid var(--crt-border); 
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: background-color 0.3s, border-color 0.3s, box-shadow 0.3s;
+        }
+
+        /* Lean Inputs */
+        .crt-input { 
+            background-color: transparent; 
+            color: var(--crt-glow); 
+            border: none;
+            border-bottom: 1px solid var(--crt-border); 
+            font-family: 'Share Tech Mono', monospace; 
+            width: 100%; 
+            padding: 4px 0px; 
+            transition: all 0.2s; 
+        }
+        .crt-input:focus { outline: none; border-bottom-color: var(--crt-glow); }
+        select.crt-input { padding-right: 8px; color: var(--crt-amber); font-family: 'Inter', sans-serif; font-size: 0.875rem; background-color: var(--crt-surface);}
+        
+        .crt-checkbox { accent-color: var(--crt-glow); width: 1.1rem; height: 1.1rem; cursor: pointer; border-radius: 4px;}
+        
+        /* Modern Buttons */
+        .crt-btn { 
+            background-color: var(--crt-surface); 
+            color: var(--crt-amber); 
+            border: 1px solid var(--crt-border); 
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.875rem;
+            transition: all 0.2s ease; 
+        }
+        .crt-btn:hover { 
+            background-color: var(--crt-glow); 
+            color: #ffffff; 
+            border-color: var(--crt-glow);
+            box-shadow: 0 4px 12px rgba(88, 166, 255, 0.3); 
+        }
+
+        .metric-label { color: var(--crt-dim); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; transition: color 0.3s; }
+        .metric-value { color: var(--crt-amber); font-size: 1.25rem; font-weight: 700; font-family: 'Share Tech Mono', monospace; transition: color 0.3s; }
+        .metric-value-accent { color: var(--crt-glow); }
+
+        /* Accordion Styles */
+        details > summary { 
+            list-style: none; 
+            cursor: pointer; 
+            transition: color 0.2s; 
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        details > summary::-webkit-details-marker { display: none; }
+        details > summary::after { 
+            content: '▼'; 
+            font-size: 0.7em; 
+            transition: transform 0.3s; 
+            color: var(--crt-dim);
+        }
+        details[open] > summary::after { transform: rotate(180deg); }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--crt-bg); }
+        ::-webkit-scrollbar-thumb { background: var(--crt-border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--crt-dim); }
+        
+        #loading-overlay { background: rgba(13, 17, 23, 0.8); backdrop-filter: blur(4px); z-index: 10000; }
+        body.light-mode #loading-overlay { background: rgba(255, 255, 255, 0.8); }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col md:flex-row">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="absolute inset-0 flex items-center justify-center hidden">
+        <div class="text-[--crt-glow] text-xl font-semibold font-mono flex items-center gap-3" id="loading-text">
+            <svg class="animate-spin h-6 w-6 text-[--crt-glow]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+            Recomputing Flowfield...
+        </div>
+    </div>
+
+    <!-- Data Table Modal -->
+    <div id="data-modal" class="fixed inset-0 bg-black/80 hidden z-[9999] flex items-center justify-center p-4">
+        <div class="crt-panel w-full max-w-4xl h-[80vh] flex flex-col relative">
+            <button id="btn_close_modal" class="absolute top-2 right-4 text-2xl text-[--crt-amber] hover:text-[--crt-red] z-10">&times;</button>
+            <div class="p-4 border-b border-[--crt-border] flex justify-between items-center">
+                <span class="metric-label">RAW KINEMATIC CONTOUR DATA (X, Y)</span>
+                <select id="sel_table_mode" class="crt-input w-48 text-xs bg-[--crt-surface]">
+                    <option value="moc">MOC Contour (Viscous)</option>
+                    <option value="rao">Rao Bell Contour</option>
+                </select>
+            </div>
+            <div class="flex-1 overflow-auto p-4 bg-[--crt-bg]">
+                <table class="w-full text-left text-sm text-[--crt-amber] border-collapse">
+                    <thead class="sticky top-0 bg-[--crt-surface] border-b-2 border-[--crt-amber] shadow-md z-10">
+                        <tr>
+                            <th class="p-2">Node ID</th>
+                            <th class="p-2">Axial X (mm)</th>
+                            <th class="p-2">Radius Y (mm)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="data-table-body" class="divide-y divide-[--crt-border]">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="w-full md:w-80 h-full flex flex-col border-r border-[--crt-border] bg-[--crt-surface] overflow-y-auto p-5 flex-shrink-0 relative z-10 shadow-xl">
+        <div class="flex justify-between items-center border-b border-[--crt-border] pb-3 mb-5">
+            <h1 class="text-lg text-[--crt-amber] font-bold tracking-wide">
+                MOC NOZZLE PRO
+            </h1>
+            <button id="btn_toggle_theme" class="text-[--crt-dim] hover:text-[--crt-glow] transition-colors" title="Toggle Light/Dark Mode">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+            </button>
+        </div>
+
+        <details class="space-y-3 mb-2 group" open>
+            <summary class="text-[--crt-glow] font-semibold text-sm border-b border-transparent group-hover:border-[--crt-border] pb-1">01. Thermodynamics</summary>
+            <div class="pt-2 space-y-3">
+                <div>
+                    <label class="block metric-label">Propellant Preset</label>
+                    <select id="sel_propellant" class="crt-input">
+                        <option value="custom">Custom Parameters</option>
+                        <option value="lox_rp1">LOX / RP-1 (O/F 2.56)</option>
+                        <option value="lox_lh2">LOX / LH2 (O/F 6.0)</option>
+                        <option value="n2o_htpb">N2O / HTPB (Hybrid)</option>
+                        <option value="ipa_gox">IPA / GOX (O/F 1.5)</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block metric-label">Gamma (γ)</label><input type="number" id="in_gamma" class="crt-input" value="1.2" step="0.01"></div>
+                    <div><label class="block metric-label">Molar Mass</label><input type="number" id="in_mw" class="crt-input" value="0.024" step="0.001"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block metric-label">Chamber Temp (K)</label><input type="number" id="in_tc" class="crt-input" value="3300"></div>
+                    <div><label class="block metric-label">Pressure (Bar)</label><input type="number" id="in_pc" class="crt-input" value="34" step="1"></div>
+                </div>
+            </div>
+        </details>
+
+        <hr class="border-[--crt-border] my-3">
+
+        <details class="space-y-3 mb-2 group" open>
+            <summary class="text-[--crt-glow] font-semibold text-sm border-b border-transparent group-hover:border-[--crt-border] pb-1">02. Geometry & Targets</summary>
+            <div class="pt-2 space-y-3">
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="block metric-label">Thrust (N)</label><input type="number" id="in_thrust" class="crt-input" value="600" step="50"></div>
+                    <div><label class="block metric-label">Exit Mach</label><input type="number" id="in_mach" class="crt-input" value="2.23" step="0.1"></div>
+                </div>
+                <div>
+                    <label class="block metric-label mb-1">MOC Truncation (%)</label>
+                    <input type="range" id="in_truncation" min="50" max="100" value="75" class="w-full accent-[--crt-glow]">
+                </div>
+            </div>
+        </details>
+
+        <hr class="border-[--crt-border] my-3">
+
+        <details class="space-y-3 mb-2 group">
+            <summary class="text-[--crt-glow] font-semibold text-sm border-b border-transparent group-hover:border-[--crt-border] pb-1">03. Advanced Physics</summary>
+            <div class="pt-2 space-y-2">
+                <label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" id="chk_axisym" class="crt-checkbox" checked><span class="metric-label group-hover:text-[--crt-amber]">Axisymmetric Correction</span></label>
+                <label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" id="chk_rao" class="crt-checkbox" checked><span class="metric-label group-hover:text-[--crt-amber]">Rao Bell (80% Frac)</span></label>
+                <label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" id="chk_bl" class="crt-checkbox" checked><span class="metric-label group-hover:text-[--crt-amber]">Boundary Layer Disp.</span></label>
+                <label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" id="chk_shifteq" class="crt-checkbox" checked><span class="metric-label group-hover:text-[--crt-amber]">Shifting Equilibrium</span></label>
+                <label class="flex items-center gap-3 cursor-pointer group"><input type="checkbox" id="chk_heatflux" class="crt-checkbox" checked><span class="metric-label group-hover:text-[--crt-amber]">Bartz Heat Flux Viz</span></label>
+                <label class="flex items-center gap-3 cursor-pointer group mt-2 pt-2 border-t border-[--crt-border]"><input type="checkbox" id="chk_anim" class="crt-checkbox" checked><span class="metric-label text-[--crt-green] group-hover:text-[--crt-glow]">3D Exhaust Flow</span></label>
+            </div>
+        </details>
+
+        <hr class="border-[--crt-border] my-3">
+
+        <details class="space-y-2 mb-6 group">
+            <summary class="text-[--crt-glow] font-semibold text-sm border-b border-transparent group-hover:border-[--crt-border] pb-1">04. Export Tools</summary>
+            <div class="pt-2 grid grid-cols-2 gap-2">
+                <button id="btn_export_csv" class="crt-btn py-2" title="Export X,Y coordinates for CNC machining">Export CSV</button>
+                <button id="btn_export_stl" class="crt-btn py-2" title="Export 3D Model for CAD/Printing">Export STL</button>
+                <button id="btn_view_data" class="crt-btn py-2 col-span-2" title="View Raw Kinematic Data Table">View Data Table</button>
+            </div>
+        </details>
+
+        <button id="btn_compute" class="crt-btn w-full py-3 mt-auto shadow-sm">COMPUTE FLOWFIELD</button>
+    </div>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 h-full flex flex-col p-4 md:p-6 space-y-4 md:space-y-6 relative bg-[--crt-bg] overflow-auto">
+        
+        <!-- Metrics Bar -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 flex-shrink-0">
+            <div class="crt-panel p-4 flex flex-col justify-between"><div class="metric-label mb-1">Thrust</div><div class="metric-value metric-value-accent" id="out_thrust">0.0 kN</div></div>
+            <div class="crt-panel p-4 flex flex-col justify-between"><div class="metric-label mb-1">Mass Flow</div><div class="metric-value" id="out_mdot">0.00 kg/s</div></div>
+            <div class="crt-panel p-4 flex flex-col justify-between"><div class="metric-label mb-1">Thrust Coeff (Cf)</div><div class="metric-value text-[--crt-green]" id="out_cf">0.000</div></div>
+            <div class="crt-panel p-4 flex flex-col justify-between"><div class="metric-label mb-1">Divergence Eff (λ)</div><div class="metric-value" id="out_divloss">0.00 %</div></div>
+            
+            <div class="crt-panel p-4 flex flex-col justify-between"><div class="metric-label mb-1">Expansion Ratio</div><div class="metric-value" id="out_eps">0.00</div></div>
+            <div class="crt-panel p-4 flex flex-col justify-between"><div class="metric-label mb-1">Throat / Exit (mm)</div><div class="metric-value"><span id="out_throat">0.0</span> <span class="text-[--crt-dim] font-sans font-normal">/</span> <span id="out_exit">0.0</span></div></div>
+            <div class="crt-panel p-4 flex flex-col justify-between"><div class="metric-label mb-1">Schmucker Separation</div><div class="metric-value text-[--crt-red]" id="out_sep">NONE</div></div>
+            <div class="crt-panel p-4 flex flex-col justify-between"><div class="metric-label mb-1">Contour Length</div><div class="metric-value text-[--crt-purple]" id="out_length">0.0 mm</div></div>
+        </div>
+
+        <!-- Visualizers -->
+        <div class="flex-1 flex flex-col lg:flex-row gap-4 md:gap-6 min-h-[400px]">
+            <div class="crt-panel flex-1 flex flex-col min-h-0 relative overflow-hidden">
+                <div class="border-b border-[--crt-border] p-3 metric-label flex justify-between items-center bg-[--crt-surface] z-10">
+                    <span>3D KINEMATICS & FLOW</span>
+                    <select id="sel_3d_mode" class="bg-transparent border border-[--crt-border] rounded text-[--crt-amber] text-xs py-1 px-2 outline-none font-sans font-semibold">
+                        <option value="moc">MOC Contour</option>
+                        <option value="rao">Rao Bell</option>
+                        <option value="both">Compare Both</option>
+                    </select>
+                </div>
+                <div id="canvas-container" class="flex-1 w-full relative outline-none bg-[--crt-bg]"></div>
+            </div>
+
+            <div class="crt-panel flex-1 flex flex-col min-h-0 relative overflow-hidden">
+                <div class="border-b border-[--crt-border] p-3 metric-label bg-[--crt-surface] z-10">2D GEOMETRY & LOSS ANALYSIS</div>
+                <div id="plot-container" class="flex-1 w-full bg-[--crt-bg]"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // --- STATE & UTILS ---
+        let lastComputedRes = null;
+        let isLightMode = false;
+        
+        function downloadFile(data, filename, type) {
+            const blob = new Blob([data], { type: type });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            window.URL.revokeObjectURL(url);
+        }
+
+        // --- PROPELLANT PRESETS ---
+        const propellants = {
+            lox_rp1: { g: 1.14, tc: 3670, mw: 0.0220 },
+            lox_lh2: { g: 1.15, tc: 3600, mw: 0.0140 },
+            n2o_htpb:{ g: 1.20, tc: 3400, mw: 0.0245 },
+            ipa_gox: { g: 1.17, tc: 3450, mw: 0.0225 }
+        };
+
+        document.getElementById('sel_propellant').addEventListener('change', (e) => {
+            const val = e.target.value;
+            if(propellants[val]) {
+                document.getElementById('in_gamma').value = propellants[val].g;
+                document.getElementById('in_tc').value = propellants[val].tc;
+                document.getElementById('in_mw').value = propellants[val].mw;
+            }
+        });
+
+        // --- ISENTROPIC & MOC PHYSICS ENGINE ---
+        function PM(M, g) {
+            if (M <= 1.0) return 0.0;
+            const t1 = Math.sqrt((g + 1) / (g - 1));
+            const t2 = Math.atan(Math.sqrt((g - 1) / (g + 1) * (M * M - 1)));
+            const t3 = Math.atan(Math.sqrt(M * M - 1));
+            return t1 * t2 - t3;
+        }
+
+        function mu(M) { return (M <= 1.0) ? Math.PI / 2 : Math.asin(1 / M); }
+
+        function PMinv(nu_target, g) {
+            let M_min = 1.0001, M_max = 15.0;
+            for (let i = 0; i < 60; i++) {
+                let M_mid = (M_min + M_max) / 2;
+                if (PM(M_mid, g) < nu_target) M_min = M_mid; else M_max = M_mid;
+            }
+            return (M_min + M_max) / 2;
+        }
+
+        function AreaRatio(M, g) {
+            const t1 = (2 / (g + 1)) * (1 + (g - 1) / 2 * M * M);
+            return (1 / M) * Math.pow(t1, (g + 1) / (2 * (g - 1)));
+        }
+
+        function AreaRatioInverse(target_AR, g) {
+            let M_min = 1.0001, M_max = 15.0;
+            for (let i = 0; i < 60; i++) {
+                let M_mid = (M_min + M_max) / 2;
+                if (AreaRatio(M_mid, g) < target_AR) M_min = M_mid; else M_max = M_mid;
+            }
+            return (M_min + M_max) / 2;
+        }
+
+        function Pressure(P0, g, M) { return P0 / Math.pow(1 + (g - 1) / 2 * M * M, g / (g - 1)); }
+        function Temperature(T0, g, M) { return T0 / (1 + (g - 1) / 2 * M * M); }
+
+        class GridField {
+            constructor(k_max, n_max) {
+                this.x = Array.from({length: k_max}, () => new Float64Array(n_max));
+                this.y = Array.from({length: k_max}, () => new Float64Array(n_max));
+            }
+            set_xy(k, n, x_val, y_val) { this.x[k-1][n-1] = x_val; this.y[k-1][n-1] = y_val; }
+            get_xy(k, n) { return [this.x[k-1][n-1], this.y[k-1][n-1]]; }
+        }
+
+        let globalNozzleData = null; 
+
+        // --- MAIN KERNEL ---
+        function runSolver() {
+            const thrust_target = parseFloat(document.getElementById('in_thrust').value);
+            const Pc = parseFloat(document.getElementById('in_pc').value) * 1e5;
+            const Pamb = 101325; // Sea level
+            const M_design = parseFloat(document.getElementById('in_mach').value);
+            const g_frozen = parseFloat(document.getElementById('in_gamma').value);
+            const T_c = parseFloat(document.getElementById('in_tc').value);
+            const Mw = parseFloat(document.getElementById('in_mw').value);
+            const SP = parseFloat(document.getElementById('in_truncation').value) / 100;
+            const refinement = 40; 
+            
+            const doAxisym = document.getElementById('chk_axisym').checked;
+            const doBL = document.getElementById('chk_bl').checked;
+            const doRao = document.getElementById('chk_rao').checked;
+            const doShiftEq = document.getElementById('chk_shifteq').checked;
+
+            const g = doShiftEq ? (g_frozen + 0.02) : g_frozen; 
+            const Isp_multiplier = doShiftEq ? 1.035 : 1.0;
+            const Rs = 8.314 / Mw;
+            const Cstr = Math.sqrt(g * Rs * T_c) / (g * Math.sqrt(Math.pow(2 / (g + 1), (g + 1) / (g - 1))));
+
+            const epsilon = AreaRatio(M_design, g);
+            const Me_ideal = AreaRatioInverse(epsilon, g);
+            const Pe_Pc = Math.pow(1 + (g - 1) / 2 * Me_ideal * Me_ideal, -g / (g - 1));
+            const CF_ideal = Math.sqrt((2 * g * g) / (g - 1) * Math.pow(2 / (g + 1), (g + 1) / (g - 1)) * (1 - Math.pow(Pe_Pc, (g - 1) / g))) + epsilon * (Pe_Pc - Pamb/Pc);
+            
+            const A_t = thrust_target / (CF_ideal * Pc);
+            const L = Math.sqrt(A_t / Math.PI) * 1000; 
+            const mdot = (Pc * A_t) / Cstr;
+
+            const v_e = PM(M_design, g);
+            const dv = v_e / refinement;
+            const k_max = Math.floor(0.5 * v_e / dv + 1);
+            const grid = new GridField(k_max, k_max);
+
+            function phi_k(k) { return (k - 1) * dv; }
+            function v_region(k, n) { 
+                let v = 2 * dv * (n - 1) + (k - 1) * dv; 
+                if (doAxisym) v *= 1.025;
+                return v;
+            }
+            
+            function slopes(k, n) {
+                const M_kn = PMinv(v_region(k, n), g);
+                const M_km1np1 = PMinv(v_region(k - 1, n + 1), g);
+                const mu_kn = mu(M_kn);
+                const mu_km1np1 = mu(M_km1np1);
+                const Phi_k = phi_k(k);
+                const Phi_km1 = phi_k(k - 1);
+                const m1 = Math.tan((mu_kn + mu_km1np1) / 2 + (Phi_k + Phi_km1) / 2);
+                const m2 = -Math.tan((mu_kn + mu_km1np1) / 2 - (Phi_k + Phi_km1) / 2);
+                if (k === k_max - n + 1) return [m1, Math.tan(Phi_k)];
+                return [m1, m2];
+            }
+
+            const [sl1, sl2] = slopes(1, 1);
+            grid.set_xy(1, 1, -L / sl2, 0.0);
+
+            for (let k1 = 2; k1 <= k_max; k1++) {
+                const [x_km1, y_km1] = grid.get_xy(k1 - 1, 1);
+                const [m1, m2] = slopes(k1, 1);
+                const x_k1 = (L - (y_km1 - m1 * x_km1)) / (m1 - m2);
+                grid.set_xy(k1, 1, x_k1, y_km1 + m1 * (x_k1 - x_km1));
+            }
+
+            for (let N = 2; N <= k_max; N++) {
+                const [x_p, y_p] = grid.get_xy(2, N - 1);
+                const [m1_a, m2_a] = slopes(1, N);
+                grid.set_xy(1, N, -(y_p - m2_a * x_p) / m2_a, 0.0);
+
+                for (let kN = 2; kN <= k_max - N + 1; kN++) {
+                    const [x_u, y_u] = grid.get_xy(kN + 1, N - 1);
+                    const [x_l, y_l] = grid.get_xy(kN - 1, N);
+                    const [m1, m2] = slopes(kN, N);
+                    const x_kn = ((y_u - m2 * x_u) - (y_l - m1 * x_l)) / (m1 - m2);
+                    grid.set_xy(kN, N, x_kn, y_l + m1 * (x_kn - x_l));
+                }
+            }
+
+            let wall_x = [], wall_y = [];
+            for (let NII = 1; NII < k_max; NII++) {
+                for (let NII_2 = 1; NII_2 <= NII; NII_2++) {
+                    const [x, y] = grid.get_xy(NII - NII_2 + 1, NII_2);
+                    if (NII === k_max - 1 && NII_2 !== k_max - 1) {
+                        wall_x.push(x); wall_y.push(y);
+                    }
+                }
+            }
+            wall_x.unshift(0); wall_y.unshift(L);
+
+            const split_index = Math.max(2, Math.floor(wall_x.length * SP));
+            wall_x = wall_x.slice(0, split_index);
+            wall_y = wall_y.slice(0, split_index);
+
+            let visc_wall_y = [...wall_y];
+            let q_bartz = [];
+            let sep_x = null;
+
+            for(let i=0; i<wall_x.length; i++) {
+                let A_ratio = Math.pow(wall_y[i] / L, 2);
+                let M_local = AreaRatioInverse(A_ratio, g);
+                if(M_local < 1.0) M_local = 1.001;
+
+                let q_norm = Math.pow(1 / A_ratio, 0.9);
+                q_bartz.push(q_norm);
+
+                if (doBL) {
+                    let delta_star = 0.002 * wall_x[i] * (1 + 0.12 * M_local * M_local); 
+                    visc_wall_y[i] += delta_star;
+                }
+
+                if (!sep_x && M_local > 1.2) {
+                    let P_wall = Pressure(Pc, g, M_local);
+                    let P_sep = Pamb * Math.pow(1.88 * M_local - 1, -0.64);
+                    if (P_wall < P_sep) sep_x = wall_x[i];
+                }
+            }
+
+            let rao_x = [], rao_y = [];
+            if (doRao) {
+                const Rt = L;
+                const Re = wall_y[wall_y.length - 1];
+                const L_cone = (Re - Rt) / Math.tan(15 * Math.PI / 180);
+                const L_rao = 0.8 * L_cone;
+                
+                const theta_n = 33 * Math.PI / 180;
+                const theta_e = 9 * Math.PI / 180;
+                
+                const arc_R = 0.382 * Rt;
+                let x_N = arc_R * Math.sin(theta_n);
+                let y_N = Rt + arc_R * (1 - Math.cos(theta_n));
+                
+                for(let t = 0; t <= theta_n; t += 0.05) {
+                    rao_x.push(arc_R * Math.sin(t));
+                    rao_y.push(Rt + arc_R * (1 - Math.cos(t)));
+                }
+
+                const x_E = x_N + L_rao, y_E = Re;
+                const m_N = Math.tan(theta_n), m_E = Math.tan(theta_e);
+                const x_C = (y_E - y_N + m_N * x_N - m_E * x_E) / (m_N - m_E);
+                const y_C = y_N + m_N * (x_C - x_N);
+
+                for(let t = 0.05; t <= 1; t += 0.05) {
+                    rao_x.push(Math.pow(1-t, 2)*x_N + 2*(1-t)*t*x_C + Math.pow(t, 2)*x_E);
+                    rao_y.push(Math.pow(1-t, 2)*y_N + 2*(1-t)*t*y_C + Math.pow(t, 2)*y_E);
+                }
+            }
+
+            const y_calc = wall_y[wall_y.length-1];
+            const A_exit_true = Math.PI * Math.pow(y_calc / 1000, 2);
+            const AR_true = Math.pow(y_calc / L, 2);
+            const M_exit_pred = AreaRatioInverse(AR_true, g);
+            
+            let exit_dx = wall_x[wall_x.length-1] - wall_x[wall_x.length-2];
+            let exit_dy = wall_y[wall_y.length-1] - wall_y[wall_y.length-2];
+            let theta_e = Math.atan2(exit_dy, exit_dx);
+            let lambda = (1 + Math.cos(theta_e)) / 2;
+            
+            const P_exit = Pressure(Pc, g, M_exit_pred);
+            const Ve = Math.sqrt(g * Rs * Temperature(T_c, g, M_exit_pred)) * M_exit_pred * Isp_multiplier;
+            const cf_actual = (mdot * Ve + (P_exit - Pamb) * A_exit_true) / (Pc * A_t) * lambda;
+            const thrust_actual = cf_actual * Pc * A_t;
+
+            globalNozzleData = { 
+                wall_x, wall_y_inviscid: wall_y, wall_y: doBL ? visc_wall_y : wall_y, 
+                rao_x, rao_y, useRao: doRao,
+                len: wall_x[wall_x.length-1]
+            };
+
+            return {
+                wall_x, wall_y, visc_wall_y, rao_x, rao_y, q_bartz, sep_x,
+                M_exit_pred, thrust_actual, mdot, AR_true, L, y_calc, 
+                cf_actual, lambda
+            };
+        }
+
+        // --- 3D ENGINE & FLOW ANIMATION ---
+        let scene, camera, renderer, controls, meshGroup, particleSystem;
+        const pCount = 8000;
+        let pData = [];
+
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 2000);
+            camera.position.set(0, 100, 250);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+
+            scene.add(new THREE.AmbientLight(0x442211));
+            const light1 = new THREE.DirectionalLight(0xffaa44, 1.2); light1.position.set(100, 200, 100); scene.add(light1);
+            const light2 = new THREE.DirectionalLight(0x00ccff, 0.6); light2.position.set(-100, -100, -100); scene.add(light2);
+
+            meshGroup = new THREE.Group();
+            scene.add(meshGroup);
+
+            const pGeom = new THREE.BufferGeometry();
+            const pPos = new Float32Array(pCount * 3);
+            const pColor = new Float32Array(pCount * 3);
+            
+            for(let i=0; i<pCount; i++) {
+                pData.push({ x: Math.random(), r: Math.random(), th: Math.random() * Math.PI * 2, speed: 0.2 + Math.random() * 0.8 });
+                pPos[i*3] = 0; pPos[i*3+1] = 0; pPos[i*3+2] = 0;
+            }
+            
+            pGeom.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+            pGeom.setAttribute('color', new THREE.BufferAttribute(pColor, 3));
+            
+            const pMat = new THREE.PointsMaterial({ size: 1.5, vertexColors: true, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending });
+            particleSystem = new THREE.Points(pGeom, pMat);
+            scene.add(particleSystem);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+            animate();
+        }
+
+        function getRadiusAtX(x_val, arr_x, arr_y) {
+            if (!arr_x || arr_x.length === 0) return 10;
+            if (x_val <= arr_x[0]) return arr_y[0];
+            if (x_val >= arr_x[arr_x.length-1]) return arr_y[arr_y.length-1];
+            for(let i=0; i<arr_x.length-1; i++) {
+                if(x_val >= arr_x[i] && x_val <= arr_x[i+1]) {
+                    let t = (x_val - arr_x[i]) / (arr_x[i+1] - arr_x[i]);
+                    return arr_y[i] + t * (arr_y[i+1] - arr_y[i]);
+                }
+            }
+            return arr_y[arr_y.length-1];
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+
+            const doAnim = document.getElementById('chk_anim').checked;
+            if (doAnim && globalNozzleData && particleSystem) {
+                particleSystem.visible = true;
+                const mode = document.getElementById('sel_3d_mode').value;
+                const dt = 0.015;
+                const pos = particleSystem.geometry.attributes.position.array;
+                const col = particleSystem.geometry.attributes.color.array;
+                
+                let activeX = (mode==='rao' && globalNozzleData.useRao) ? globalNozzleData.rao_x : globalNozzleData.wall_x;
+                let activeY = (mode==='rao' && globalNozzleData.useRao) ? globalNozzleData.rao_y : globalNozzleData.wall_y;
+                let max_len = activeX[activeX.length-1];
+
+                let c_hot = new THREE.Color(0xffffee); 
+                let c_mid = new THREE.Color(0xff6a00); 
+                let c_cold= new THREE.Color(0x0044ff); 
+
+                for(let i=0; i<pCount; i++) {
+                    let p = pData[i];
+                    let current_mach_proxy = 1.0 + (p.x * 3.0); 
+                    p.x += (p.speed * current_mach_proxy * dt) / max_len * 50; 
+                    
+                    if (p.x > 1.0) p.x = 0;
+
+                    let real_x = p.x * max_len;
+                    let R_max = getRadiusAtX(real_x, activeX, activeY);
+                    
+                    let wall_damp = Math.pow(p.r, 0.2); 
+                    let r_actual = R_max * p.r * wall_damp * 0.95; 
+
+                    pos[i*3] = real_x; 
+                    pos[i*3+1] = r_actual * Math.cos(p.th);
+                    pos[i*3+2] = r_actual * Math.sin(p.th);
+
+                    let mix = p.x;
+                    let color = new THREE.Color();
+                    if (mix < 0.3) color.lerpColors(c_hot, c_mid, mix/0.3);
+                    else color.lerpColors(c_mid, c_cold, (mix-0.3)/0.7);
+
+                    col[i*3] = color.r; col[i*3+1] = color.g; col[i*3+2] = color.b;
+                }
+                particleSystem.geometry.attributes.position.needsUpdate = true;
+                particleSystem.geometry.attributes.color.needsUpdate = true;
+            } else if(particleSystem) {
+                particleSystem.visible = false;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function createLathe(x_arr, y_arr, colorHex) {
+            const points = [];
+            for (let i = 0; i < x_arr.length; i++) points.push(new THREE.Vector2(y_arr[i], x_arr[i]));
+            const geom = new THREE.LatheGeometry(points, 64);
+            const mesh = new THREE.Group();
+            
+            const mat = new THREE.MeshPhongMaterial({
+                color: colorHex, emissive: 0x110500, specular: 0xffffff, shininess: 50,
+                side: THREE.DoubleSide, transparent: true, opacity: 0.35
+            });
+            const innerMesh = new THREE.Mesh(geom, mat);
+            innerMesh.name = "SolidMesh"; // Tag for exporter
+            mesh.add(innerMesh);
+            
+            const wireMat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.15 });
+            mesh.add(new THREE.LineSegments(new THREE.WireframeGeometry(geom), wireMat));
+            
+            mesh.rotation.z = -Math.PI / 2;
+            return mesh;
+        }
+
+        function update3D(res) {
+            meshGroup.clear();
+            const mode = document.getElementById('sel_3d_mode').value;
+            let mainMesh = null;
+
+            if (mode === 'moc' || mode === 'both') {
+                mainMesh = createLathe(res.wall_x, res.visc_wall_y, 0x9977cc);
+                meshGroup.add(mainMesh);
+            }
+            if (document.getElementById('chk_rao').checked && (mode === 'rao' || mode === 'both')) {
+                const raoMesh = createLathe(res.rao_x, res.rao_y, 0x00ccff);
+                meshGroup.add(raoMesh);
+                if (!mainMesh) mainMesh = raoMesh;
+            }
+            if (mainMesh) {
+                const bbox = new THREE.Box3().setFromObject(mainMesh);
+                controls.target.copy(bbox.getCenter(new THREE.Vector3()));
+                if(particleSystem) particleSystem.position.set(-bbox.getSize(new THREE.Vector3()).y/2, 0, 0); 
+                meshGroup.position.set(-bbox.getSize(new THREE.Vector3()).y/2, 0, 0);
+            }
+        }
+
+        function update2D(res) {
+            const plotDiv = document.getElementById('plot-container');
+            const doRao = document.getElementById('chk_rao').checked;
+            const doBL = document.getElementById('chk_bl').checked;
+            const doHeat = document.getElementById('chk_heatflux').checked;
+
+            const traces = [];
+
+            let invColor = isLightMode ? '#7e22ce' : '#9977cc';
+            let viscColor = isLightMode ? '#ea580c' : '#ffaa44';
+            let raoColor = isLightMode ? '#0284c7' : '#00ccff';
+            let heatColor = isLightMode ? 'rgba(220, 38, 38, 0.8)' : 'rgba(255, 34, 0, 0.8)';
+            let heatFill = isLightMode ? 'rgba(220, 38, 38, 0.1)' : 'rgba(255, 34, 0, 0.1)';
+
+            traces.push({ x: res.wall_x, y: res.wall_y, mode: 'lines', name: 'MOC Inviscid', line: { color: invColor, width: doBL ? 1 : 2, dash: doBL ? 'dash' : 'solid' }});
+            if (doBL) traces.push({ x: res.wall_x, y: res.visc_wall_y, mode: 'lines', name: 'Viscous Wall', line: { color: viscColor, width: 2 }});
+            if (doRao) traces.push({ x: res.rao_x, y: res.rao_y, mode: 'lines', name: '80% Rao Bell', line: { color: raoColor, width: 2 }});
+
+            if (doHeat) {
+                traces.push({
+                    x: res.wall_x, y: res.q_bartz, yaxis: 'y2', mode: 'lines', name: 'Rel Heat Flux (Bartz)',
+                    line: { color: heatColor, width: 2, dash: 'dot' }, fill: 'tozeroy', fillcolor: heatFill
+                });
+            }
+
+            if (res.sep_x) {
+                traces.push({
+                    x: [res.sep_x, res.sep_x], y: [0, Math.max(...res.wall_y)], mode: 'lines', name: 'Schmucker Separation',
+                    line: { color: isLightMode ? '#dc2626' : '#ff2200', width: 2, dash: 'dashdot' }
+                });
+            }
+
+            const bgColor = isLightMode ? '#ffffff' : '#0f0800';
+            const gridColor = isLightMode ? '#e5e7eb' : '#331100';
+            const fontColor = isLightMode ? '#1f2937' : '#ff6a00';
+
+            const layout = {
+                paper_bgcolor: bgColor, plot_bgcolor: bgColor, margin: { t: 20, r: 40, b: 40, l: 40 },
+                xaxis: { title: 'Axial Length X (mm)', color: fontColor, gridcolor: gridColor, zerolinecolor: gridColor },
+                yaxis: { title: 'Radius Y (mm)', color: fontColor, gridcolor: gridColor, zerolinecolor: gridColor },
+                yaxis2: { title: 'Normalized Heat Flux (q/qt)', color: isLightMode ? '#dc2626' : '#ff2200', overlaying: 'y', side: 'right', range: [0, 1.1], showgrid: false },
+                showlegend: true, legend: { font: { color: fontColor }, x: 0.05, y: 0.95, bgcolor: isLightMode ? 'rgba(255,255,255,0.8)' : 'rgba(0,0,0,0.5)' }
+            };
+
+            Plotly.newPlot(plotDiv, traces, layout, {responsive: true, displayModeBar: false});
+        }
+
+        function updateUI(res) {
+            lastComputedRes = res;
+            document.getElementById('out_thrust').textContent = (res.thrust_actual / 1000).toFixed(2) + " kN";
+            document.getElementById('out_mdot').textContent = res.mdot.toFixed(2) + " kg/s";
+            document.getElementById('out_eps').textContent = res.AR_true.toFixed(2);
+            document.getElementById('out_throat').textContent = (res.L * 2).toFixed(1);
+            document.getElementById('out_exit').textContent = (res.y_calc * 2).toFixed(1);
+            document.getElementById('out_length').textContent = (res.wall_x[res.wall_x.length-1]).toFixed(1) + " mm";
+            
+            document.getElementById('out_cf').textContent = res.cf_actual.toFixed(4);
+            document.getElementById('out_divloss').textContent = (res.lambda * 100).toFixed(2) + " %";
+            
+            const sepEl = document.getElementById('out_sep');
+            if (res.sep_x) {
+                sepEl.textContent = "X = " + res.sep_x.toFixed(1) + " mm";
+                sepEl.classList.add('animate-pulse');
+            } else {
+                sepEl.textContent = "NONE (NOMINAL)";
+                sepEl.classList.remove('animate-pulse');
+                sepEl.className = "metric-value text-[--crt-green]";
+            }
+            populateDataTable();
+        }
+
+        function populateDataTable() {
+            if (!globalNozzleData) return;
+            const tbody = document.getElementById('data-table-body');
+            const tableModeSelect = document.getElementById('sel_table_mode');
+            if (!tableModeSelect || !tbody) return;
+            
+            const mode = tableModeSelect.value;
+            tbody.innerHTML = '';
+
+            let x_arr = mode === 'rao' && globalNozzleData.useRao ? globalNozzleData.rao_x : globalNozzleData.wall_x;
+            let y_arr = mode === 'rao' && globalNozzleData.useRao ? globalNozzleData.rao_y : globalNozzleData.wall_y;
+
+            if (!x_arr || !y_arr) return;
+
+            for(let i=0; i<x_arr.length; i++) {
+                let tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="p-2 border-b border-[--crt-border]">${i}</td>
+                    <td class="p-2 border-b border-[--crt-border]">${x_arr[i].toFixed(4)}</td>
+                    <td class="p-2 border-b border-[--crt-border]">${y_arr[i].toFixed(4)}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+        }
+
+        // --- EVENTS & EXPORTS ---
+        function executeCompute() {
+            document.getElementById('loading-overlay').classList.remove('hidden');
+            setTimeout(() => {
+                try {
+                    const res = runSolver();
+                    updateUI(res);
+                    update3D(res);
+                    update2D(res);
+                } catch (err) {
+                    console.error(err);
+                    alert("Physics error. Check inputs constraints.");
+                } finally {
+                    document.getElementById('loading-overlay').classList.add('hidden');
+                }
+            }, 50);
+        }
+
+        document.getElementById('btn_compute').addEventListener('click', executeCompute);
+        document.getElementById('sel_3d_mode').addEventListener('change', executeCompute);
+        document.getElementById('chk_anim').addEventListener('change', executeCompute);
+        
+        const selTableMode = document.getElementById('sel_table_mode');
+        if (selTableMode) selTableMode.addEventListener('change', populateDataTable);
+
+        const btnViewData = document.getElementById('btn_view_data');
+        if (btnViewData) btnViewData.addEventListener('click', () => {
+            document.getElementById('data-modal').classList.remove('hidden');
+        });
+        
+        const btnCloseModal = document.getElementById('btn_close_modal');
+        if (btnCloseModal) btnCloseModal.addEventListener('click', () => {
+            document.getElementById('data-modal').classList.add('hidden');
+        });
+
+        const btnToggleTheme = document.getElementById('btn_toggle_theme');
+        if (btnToggleTheme) btnToggleTheme.addEventListener('click', () => {
+            isLightMode = !isLightMode;
+            document.body.classList.toggle('light-mode', isLightMode);
+            if (lastComputedRes) update2D(lastComputedRes);
+        });
+
+        const btnExportCsv = document.getElementById('btn_export_csv');
+        if (btnExportCsv) btnExportCsv.addEventListener('click', () => {
+            if (!globalNozzleData) return;
+            let csv = "X_MOC (mm),Y_MOC_Inviscid (mm),Y_MOC_Viscous (mm),X_Rao (mm),Y_Rao (mm)\n";
+            let max_len = Math.max(globalNozzleData.wall_x.length, globalNozzleData.useRao ? globalNozzleData.rao_x.length : 0);
+            
+            for(let i=0; i<max_len; i++) {
+                let mx = globalNozzleData.wall_x[i] !== undefined ? globalNozzleData.wall_x[i].toFixed(5) : "";
+                let myi = globalNozzleData.wall_y_inviscid[i] !== undefined ? globalNozzleData.wall_y_inviscid[i].toFixed(5) : "";
+                let myv = globalNozzleData.wall_y[i] !== undefined ? globalNozzleData.wall_y[i].toFixed(5) : "";
+                let rx = (globalNozzleData.useRao && globalNozzleData.rao_x[i] !== undefined) ? globalNozzleData.rao_x[i].toFixed(5) : "";
+                let ry = (globalNozzleData.useRao && globalNozzleData.rao_y[i] !== undefined) ? globalNozzleData.rao_y[i].toFixed(5) : "";
+                csv += `${mx},${myi},${myv},${rx},${ry}\n`;
+            }
+            downloadFile(csv, 'nozzle_contour_cnc.csv', 'text/csv');
+        });
+
+        const btnExportStl = document.getElementById('btn_export_stl');
+        if (btnExportStl) btnExportStl.addEventListener('click', () => {
+            if (!meshGroup || typeof THREE.STLExporter === 'undefined') {
+                alert("STL Exporter not loaded or mesh not ready.");
+                return;
+            }
+            document.getElementById('loading-text').textContent = "> EXPORTING SOLID STL...";
+            document.getElementById('loading-overlay').classList.remove('hidden');
+            
+            setTimeout(() => {
+                try {
+                    const exporter = new THREE.STLExporter();
+                    const exportGroup = new THREE.Group();
+                    
+                    // Filter out wireframes/particles, grab only the SolidMesh
+                    meshGroup.children.forEach(group => {
+                        if(group.type === 'Group') {
+                            group.children.forEach(mesh => {
+                                if(mesh.name === "SolidMesh") exportGroup.add(mesh.clone());
+                            });
+                        }
+                    });
+                    
+                    const stlString = exporter.parse(exportGroup);
+                    downloadFile(stlString, 'moc_nozzle_3d.stl', 'text/plain');
+                } catch(e) {
+                    console.error(e);
+                    alert("STL Export failed.");
+                } finally {
+                    document.getElementById('loading-text').textContent = "Recomputing Flowfield...";
+                    document.getElementById('loading-overlay').classList.add('hidden');
+                }
+            }, 100);
+        });
+
+        window.onload = () => { initThreeJS(); executeCompute(); };
+    </script>
+</body>
+</html>
